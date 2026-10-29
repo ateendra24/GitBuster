@@ -7,6 +7,7 @@ import { Toaster } from "@/components/ui/sonner"
 import siteConfig from "@/config/siteConfig";
 import Navbar from "@/components/layout/Navbar";
 import { Analytics } from "@vercel/analytics/next"
+import ClarityAnalytics from "@/components/ClarityAnalytics";
 
 const outfit = Outfit({
   subsets: ['latin'],
@@ -78,6 +79,9 @@ export default function RootLayout({
           <Analytics />
         </ThemeProvider>
       </body>
+      {process.env.NEXT_PUBLIC_CLARITY_PROJECT_ID && (
+        <ClarityAnalytics projectId={process.env.NEXT_PUBLIC_CLARITY_PROJECT_ID} />
+      )}
     </html>
   );
 }

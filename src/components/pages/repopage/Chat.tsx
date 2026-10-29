@@ -604,12 +604,12 @@ const Chat: React.FC<ChatInterfaceProps> = ({ url, sessionId: initialSessionId }
 
                 </form>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground px-4 py-1">
+                <div className="flex flex-wrap items-center justify-center md:justify-between gap-2 text-xs text-muted-foreground px-4 py-1">
                     <span>{siteConfig.siteName} can make mistakes. Check important info.</span>
                     <button
                         type="button"
                         onClick={() => setApiKeyModalOpen(true)}
-                        className="inline-flex items-center gap-1.5 hover:text-foreground transition-colors cursor-pointer font-medium"
+                        className="hidden md:inline-flex items-center gap-1.5 hover:text-foreground transition-colors cursor-pointer font-medium"
                         title={hasApiKey ? 'Custom Gemini API Key Active (Rate limits bypassed)' : 'Use your own Gemini API Key to bypass limits'}
                     >
                         <Key className="w-3.5 h-3.5 text-primary" />
