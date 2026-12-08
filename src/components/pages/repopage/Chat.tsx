@@ -6,7 +6,7 @@ import 'katex/dist/katex.min.css';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import MessageWrapper from '@/components/Wrappers/MessageWrapper';
-import { ArrowUp, Check, Copy, Share2, Square, Key, ThumbsUp, ThumbsDown } from 'lucide-react';
+import { ArrowUp, Check, Copy, CornerDownRight, Share2, Square, Key, ThumbsUp, ThumbsDown } from 'lucide-react';
 import { toast } from 'sonner';
 import QuickActions from '@/components/pages/repopage/QuickActions';
 import CodeBlock from '@/components/pages/repopage/CodeBlock';
@@ -28,6 +28,7 @@ type Message = {
     traceId?: string;
     observationId?: string;
     feedback?: 'up' | 'down';
+    followups?: string[];
 };
 type ChatInterfaceProps = {
     url: string;
@@ -247,13 +248,16 @@ const Chat: React.FC<ChatInterfaceProps> = ({ url, sessionId: initialSessionId }
                                 );
                             }
 
-                            if (data.trace_id || data.observation_id) {
+                            if (data.trace_id || data.observation_id || Array.isArray(data.followups)) {
                                 setMessages((prev) =>
                                     prev.map((msg) =>
                                         msg.id === aiMessageId ? {
                                             ...msg,
                                             traceId: data.trace_id || msg.traceId,
                                             observationId: data.observation_id || msg.observationId,
+                                            followups: Array.isArray(data.followups) && data.followups.length > 0
+                                                ? data.followups
+                                                : msg.followups,
                                         } : msg
                                     )
                                 );
@@ -419,7 +423,7 @@ const Chat: React.FC<ChatInterfaceProps> = ({ url, sessionId: initialSessionId }
                     </div>
                 ) : (
                     <AnimatePresence mode="popLayout">
-                        {messages.map((message) => (
+                        {messages.map((message, index) => (
                             <motion.div
                                 key={message.id}
                                 initial={{ opacity: 0 }}
@@ -512,6 +516,25 @@ const Chat: React.FC<ChatInterfaceProps> = ({ url, sessionId: initialSessionId }
                                                             </button>
                                                         </div>
                                                     )}
+                                                    {streamingMessageId !== message.id &&
+                                                        index === messages.length - 1 &&
+                                                        message.followups &&
+                                                        message.followups.length > 0 && (
+                                                            <div className="flex flex-wrap gap-2 mt-3">
+                                                                {message.followups.map((followup, fIdx) => (
+                                                                    <button
+                                                                        key={fIdx}
+                                                                        type="button"
+                                                                        disabled={isLoading}
+                                                                        onClick={() => sendMessage(followup)}
+                                                                        className="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground hover:bg-accent hover:text-accent-foreground hover:border-border transition-colors cursor-pointer disabled:opacity-50 disabled:pointer-events-none text-left"
+                                                                    >
+                                                                        <CornerDownRight className="w-3 h-3 shrink-0 opacity-70" />
+                                                                        <span>{followup}</span>
+                                                                    </button>
+                                                                ))}
+                                                            </div>
+                                                        )}
                                                 </motion.div>
                                             </MessageWrapper>
                                         </>
