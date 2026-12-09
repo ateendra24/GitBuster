@@ -10,6 +10,17 @@ const redis = new Redis({
 const MAX_REQUESTS = process.env.REPOPROCESS_MAX_REQUESTS // Max allowed per IP per day
 const WINDOW_SECONDS = 60 * 60 * 24 // 24 hours
 
+function normalizeRepoUrl(url) {
+    if (!url || typeof url !== 'string') return ''
+    return url.trim().replace(/\/+$/, '').replace(/\.git$/i, '').toLowerCase()
+}
+
+function getCookieValue(cookieHeader, name) {
+    if (!cookieHeader || typeof cookieHeader !== 'string') return null
+    const match = cookieHeader.match(new RegExp(`(?:^|;\\s*)${name}=([^;]+)`))
+    return match ? decodeURIComponent(match[1]) : null
+}
+
 export const config = {
     maxDuration: 60,
 }
@@ -20,9 +31,41 @@ export default async function handler(req, res) {
     }
 
     const customApiKey = req.headers['x-custom-api-key'] || req.body?.custom_api_key
+    let hasActiveRepoSession = false
 
-    // Only apply rate limit if no custom API key is provided
-    if (!customApiKey || (typeof customApiKey === 'string' && !customApiKey.trim())) {
+    const sessionId =
+        getCookieValue(req.headers.cookie, 'github_chat_session') ||
+        (typeof req.body?.session_id === 'string' ? req.body.session_id.trim() : null)
+    const requestedUrl = typeof req.body?.url === 'string' ? req.body.url.trim() : ''
+    if (sessionId && requestedUrl) {
+        try {
+            const statusParams = new URLSearchParams({
+                url: requestedUrl,
+                session_id: sessionId,
+            })
+            const statusRes = await fetch(
+                `${process.env.BACKEND_URL}/session-status?${statusParams.toString()}`,
+                {
+                    method: 'GET',
+                    headers: {
+                        Cookie: req.headers.cookie || '',
+                    },
+                }
+            )
+            if (statusRes.ok) {
+                const statusData = await statusRes.json()
+                hasActiveRepoSession = Boolean(statusData?.active)
+            }
+        } catch (err) {
+            console.error('[Backend Session Status Check Error]', err)
+        }
+    }
+
+    // Only apply rate limit if no custom API key and no active session for this repo
+    if (
+        !hasActiveRepoSession &&
+        (!customApiKey || (typeof customApiKey === 'string' && !customApiKey.trim()))
+    ) {
         const ip =
             req.headers['x-forwarded-for']?.split(',')[0]?.trim() ||
             req.socket?.remoteAddress ||

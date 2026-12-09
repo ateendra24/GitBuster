@@ -78,6 +78,21 @@ export function saveStoredChat(
     }
 }
 
+export function saveStoredSessionId(repoUrl: string, sessionId: string): void {
+    if (typeof window === 'undefined' || !repoUrl || !sessionId) return;
+    try {
+        const existing = getStoredChat(repoUrl);
+        const payload: StoredChat = {
+            sessionId,
+            updatedAt: existing?.updatedAt ?? Date.now(),
+            messages: existing?.messages ?? [],
+        };
+        localStorage.setItem(normalizeRepoKey(repoUrl), JSON.stringify(payload));
+    } catch (e) {
+        console.error('Failed to save sessionId in localStorage:', e);
+    }
+}
+
 export function clearStoredChat(repoUrl: string): void {
     if (typeof window === 'undefined' || !repoUrl) return;
     try {

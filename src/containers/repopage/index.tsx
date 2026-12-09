@@ -18,7 +18,7 @@ import Link from 'next/link';
 import LoadingSection from './(loading-section)/index';
 import ApiKeyModal from '@/components/common/ApiKeyModal';
 import { getStoredApiKey, API_KEY_EVENT } from '@/lib/apiKey';
-import { recordRecentRepo } from '@/lib/repoStorage';
+import { getStoredChat, recordRecentRepo, saveStoredSessionId } from '@/lib/repoStorage';
 
 const fadeInVariants = {
     initial: { opacity: 0 },
@@ -61,14 +61,17 @@ function Index({ username, repo }: { username: string, repo: string }) {
 
         try {
             const customApiKey = getStoredApiKey();
+            const storedSessionId = getStoredChat(url)?.sessionId;
             const response = await fetch(`/api/process-repo?stream=true`, {
                 method: 'POST',
+                credentials: 'include',
                 headers: {
                     'Content-Type': 'application/json',
                     ...(customApiKey ? { 'x-custom-api-key': customApiKey } : {}),
                 },
                 body: JSON.stringify({
                     url,
+                    session_id: storedSessionId || undefined,
                     custom_api_key: customApiKey || undefined,
                 }),
             });
@@ -147,8 +150,13 @@ function Index({ username, repo }: { username: string, repo: string }) {
 
                 if (finalData) {
                     setRepoData(finalData);
-                    // Brief pause to show the completed checklist
-                    await new Promise((resolve) => setTimeout(resolve, 800));
+                    if (finalData.session_id) {
+                        saveStoredSessionId(url, finalData.session_id);
+                    }
+                    if (!finalData.cached) {
+                        // Brief pause to show the completed checklist
+                        await new Promise((resolve) => setTimeout(resolve, 800));
+                    }
                     setProcessed(true);
                 } else {
                     throw new Error('Repository processing connection was closed before completion. Please retry.');
