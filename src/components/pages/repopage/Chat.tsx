@@ -6,7 +6,7 @@ import 'katex/dist/katex.min.css';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import MessageWrapper from '@/components/Wrappers/MessageWrapper';
-import { ArrowUp, Check, Copy, CornerDownRight, Share2, Square, Key, ThumbsUp, ThumbsDown } from 'lucide-react';
+import { ArrowUp, Check, Copy, CornerDownRight, ExternalLink, Share2, Square, Key, ThumbsUp, ThumbsDown } from 'lucide-react';
 import { toast } from 'sonner';
 import QuickActions from '@/components/pages/repopage/QuickActions';
 import CodeBlock from '@/components/pages/repopage/CodeBlock';
@@ -19,6 +19,70 @@ import ApiKeyModal from '@/components/common/ApiKeyModal';
 import { getStoredApiKey, API_KEY_EVENT } from '@/lib/apiKey';
 import { ThinkingOrb } from 'thinking-orbs';
 import { VoiceBeam } from 'voice-glow';
+
+const CODE_FILE_EXTENSIONS = new Set([
+    'py', 'ts', 'tsx', 'js', 'jsx', 'mjs', 'cjs', 'json', 'md', 'mdx',
+    'css', 'scss', 'sass', 'html', 'xml', 'yml', 'yaml', 'toml', 'ini',
+    'sql', 'sh', 'bash', 'zsh', 'ps1', 'bat', 'env', 'txt', 'lock',
+    'go', 'rs', 'java', 'kt', 'swift', 'rb', 'php', 'c', 'cpp', 'h', 'hpp',
+    'cs', 'vue', 'svelte', 'astro', 'prisma', 'graphql', 'gql', 'proto',
+]);
+
+const ROOT_FILENAMES = new Set([
+    'dockerfile', 'makefile', 'procfile', '.gitignore', '.gitattributes',
+    '.env', '.env.example', '.env.local', '.prettierrc', '.eslintrc',
+]);
+
+function getRepoFileUrl(repoUrl: string, rawText: string): string | null {
+    const trimmed = rawText.trim();
+    if (!trimmed || /\s/.test(trimmed) || trimmed.includes('://') || /[(){}[\]=<>]/.test(trimmed)) {
+        return null;
+    }
+
+    // Parse optional line suffix like :42, :10-20, #L42, #L10-L20
+    let filePart = trimmed;
+    let lineHash = '';
+    const colonLineMatch = trimmed.match(/^(.*?):(\d+)(?:-(\d+))?$/);
+    const hashLineMatch = trimmed.match(/^(.*?)#L(\d+)(?:-L?(\d+))?$/i);
+    if (colonLineMatch) {
+        filePart = colonLineMatch[1];
+        lineHash = colonLineMatch[3] ? `#L${colonLineMatch[2]}-L${colonLineMatch[3]}` : `#L${colonLineMatch[2]}`;
+    } else if (hashLineMatch) {
+        filePart = hashLineMatch[1];
+        lineHash = hashLineMatch[3] ? `#L${hashLineMatch[2]}-L${hashLineMatch[3]}` : `#L${hashLineMatch[2]}`;
+    }
+
+    const cleanPath = filePart.replace(/^\.?\//, '');
+    if (!cleanPath || cleanPath.startsWith('@/')) {
+        return null;
+    }
+
+    const hasSlash = cleanPath.includes('/');
+    const baseName = cleanPath.split('/').pop()?.toLowerCase() || '';
+    const extMatch = baseName.match(/\.([a-z0-9]{1,10})$/i);
+    const ext = extMatch ? extMatch[1].toLowerCase() : '';
+
+    const isKnownRoot = ROOT_FILENAMES.has(baseName);
+    const isCodeExt = CODE_FILE_EXTENSIONS.has(ext);
+    if (!isKnownRoot && !isCodeExt) {
+        return null;
+    }
+
+    // Extract owner/repo from GitHub URL
+    const repoMatch = repoUrl.match(/github\.com\/([^/]+)\/([^/?#]+)/i);
+    if (!repoMatch) {
+        return null;
+    }
+    const owner = repoMatch[1];
+    const repo = repoMatch[2].replace(/\.git$/i, '');
+
+    if (hasSlash || isKnownRoot || baseName === 'readme.md' || baseName === 'package.json') {
+        return `https://github.com/${owner}/${repo}/blob/HEAD/${cleanPath}${lineHash}`;
+    }
+
+    // Bare filename without directory path -> search in repo so nested files resolve
+    return `https://github.com/${owner}/${repo}/search?q=path%3A${encodeURIComponent(cleanPath)}`;
+}
 
 // Define the message structure
 type Message = {
@@ -448,12 +512,33 @@ const Chat: React.FC<ChatInterfaceProps> = ({ url, sessionId: initialSessionId }
                                                             components={{
                                                                 code({ node, className, children, ...props }) {
                                                                     const match = /language-(\w+)/.exec(className || "");
-                                                                    return match ? (
-                                                                        <CodeBlock
-                                                                            language={match[1]}
-                                                                            value={String(children).trim()}
-                                                                        />
-                                                                    ) : (
+                                                                    if (match) {
+                                                                        return (
+                                                                            <CodeBlock
+                                                                                language={match[1]}
+                                                                                value={String(children).trim()}
+                                                                            />
+                                                                        );
+                                                                    }
+                                                                    const textValue = String(children);
+                                                                    const fileUrl = getRepoFileUrl(url, textValue);
+                                                                    if (fileUrl) {
+                                                                        return (
+                                                                            <a
+                                                                                href={fileUrl}
+                                                                                target="_blank"
+                                                                                rel="noopener noreferrer"
+                                                                                title={`Open ${textValue.trim()} in new tab`}
+                                                                                className="inline-flex items-center gap-1 bg-muted hover:bg-accent text-primary hover:underline rounded-md px-[0.35rem] py-[0.1rem] transition-colors cursor-pointer"
+                                                                            >
+                                                                                <code className={className} {...props}>
+                                                                                    {children}
+                                                                                </code>
+                                                                                <ExternalLink className="w-3 h-3 shrink-0 opacity-70" />
+                                                                            </a>
+                                                                        );
+                                                                    }
+                                                                    return (
                                                                         <code className={`bg-muted relative rounded-md px-[0.3rem] py-[0.1rem] ${className}`} {...props}>
                                                                             {children}
                                                                         </code>
