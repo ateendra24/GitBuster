@@ -4,15 +4,25 @@ import { ShineBorder } from '@/components/magicui/shine-border';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Loader2, Search } from 'lucide-react';
+import { Bookmark, History, Loader2, Search } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import React, { useState } from 'react'
+import Link from 'next/link';
+import React, { useEffect, useState } from 'react'
+import { getSavedRepos, REPO_STORAGE_EVENT, SavedRepo } from '@/lib/repoStorage';
 
 function InputSection() {
     const [url, setUrl] = useState('');
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState('');
+    const [savedRepos, setSavedRepos] = useState<SavedRepo[]>([]);
     const router = useRouter()
+
+    useEffect(() => {
+        const sync = () => setSavedRepos(getSavedRepos().slice(0, 6));
+        sync();
+        window.addEventListener(REPO_STORAGE_EVENT, sync);
+        return () => window.removeEventListener(REPO_STORAGE_EVENT, sync);
+    }, []);
     let normalizedUrl = url;
     // Remove protocol if present
     normalizedUrl = normalizedUrl.replace(/^(?:https?:\/\/)?/i, '');
@@ -88,6 +98,24 @@ function InputSection() {
 
                 </CardContent>
             </Card>
+            {savedRepos.length > 0 && (
+                <div className="w-full max-w-2xl mt-5 flex flex-wrap items-center justify-center gap-2">
+                    {savedRepos.map((item) => (
+                        <Link
+                            key={`${item.username}/${item.repo}`}
+                            href={`/${item.username}/${item.repo}`}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-background/70 backdrop-blur-sm px-3 py-1.5 text-xs text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
+                        >
+                            {item.bookmarked ? (
+                                <Bookmark className="w-3 h-3 fill-primary text-primary shrink-0" />
+                            ) : (
+                                <History className="w-3 h-3 shrink-0 opacity-70" />
+                            )}
+                            <span>{item.username}/{item.repo}</span>
+                        </Link>
+                    ))}
+                </div>
+            )}
         </>
     )
 }

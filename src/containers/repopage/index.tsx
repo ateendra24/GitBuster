@@ -18,6 +18,7 @@ import Link from 'next/link';
 import LoadingSection from './(loading-section)/index';
 import ApiKeyModal from '@/components/common/ApiKeyModal';
 import { getStoredApiKey, API_KEY_EVENT } from '@/lib/apiKey';
+import { recordRecentRepo } from '@/lib/repoStorage';
 
 const fadeInVariants = {
     initial: { opacity: 0 },
@@ -41,7 +42,10 @@ function Index({ username, repo }: { username: string, repo: string }) {
 
     useEffect(() => {
         processedRef.current = processed;
-    }, [processed]);
+        if (processed) {
+            recordRecentRepo(username, repo);
+        }
+    }, [processed, username, repo]);
 
     useEffect(() => {
         isRateLimitedRef.current = isRateLimited;

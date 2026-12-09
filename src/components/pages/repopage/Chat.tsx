@@ -6,7 +6,7 @@ import 'katex/dist/katex.min.css';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import MessageWrapper from '@/components/Wrappers/MessageWrapper';
-import { ArrowUp, Check, Copy, CornerDownRight, ExternalLink, Share2, Square, Key, ThumbsUp, ThumbsDown } from 'lucide-react';
+import { ArrowUp, Check, Copy, CornerDownRight, ExternalLink, Share2, Square, Key, ThumbsUp, ThumbsDown, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import QuickActions from '@/components/pages/repopage/QuickActions';
 import CodeBlock from '@/components/pages/repopage/CodeBlock';
@@ -17,6 +17,7 @@ import Warning from './Warning';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import ApiKeyModal from '@/components/common/ApiKeyModal';
 import { getStoredApiKey, API_KEY_EVENT } from '@/lib/apiKey';
+import { getStoredChat, saveStoredChat, clearStoredChat } from '@/lib/repoStorage';
 import { ThinkingOrb } from 'thinking-orbs';
 import { VoiceBeam } from 'voice-glow';
 
@@ -113,6 +114,34 @@ const Chat: React.FC<ChatInterfaceProps> = ({ url, sessionId: initialSessionId }
     const abortControllerRef = useRef<AbortController | null>(null);
     const [apiKeyModalOpen, setApiKeyModalOpen] = useState(false);
     const [hasApiKey, setHasApiKey] = useState(false);
+    const [hydratedUrl, setHydratedUrl] = useState<string | null>(null);
+
+    // Hydrate chat history from localStorage when repository URL loads/changes
+    useEffect(() => {
+        const stored = getStoredChat(url);
+        if (stored && stored.messages.length > 0) {
+            setMessages(stored.messages);
+            if (stored.sessionId) {
+                setActiveSessionId((prev) => prev || stored.sessionId);
+            }
+        } else {
+            setMessages([]);
+        }
+        setHydratedUrl(url);
+    }, [url]);
+
+    // Persist chat history to localStorage after hydration when not actively streaming
+    useEffect(() => {
+        if (hydratedUrl !== url || isLoading || messages.length === 0) return;
+        saveStoredChat(url, messages, activeSessionId);
+    }, [url, hydratedUrl, messages, activeSessionId, isLoading]);
+
+    const handleClearChat = () => {
+        if (isLoading) return;
+        clearStoredChat(url);
+        setMessages([]);
+        toast.success('Chat history cleared');
+    };
 
     useEffect(() => {
         if (initialSessionId) {
@@ -714,16 +743,29 @@ const Chat: React.FC<ChatInterfaceProps> = ({ url, sessionId: initialSessionId }
 
                 <div className="flex flex-wrap items-center justify-center md:justify-between gap-2 text-xs text-muted-foreground px-4 py-1">
                     <span>{siteConfig.siteName} can make mistakes. Check important info.</span>
-                    <button
-                        type="button"
-                        onClick={() => setApiKeyModalOpen(true)}
-                        className="hidden md:inline-flex items-center gap-1.5 hover:text-foreground transition-colors cursor-pointer font-medium"
-                        title={hasApiKey ? 'Custom Gemini API Key Active (Rate limits bypassed)' : 'Use your own Gemini API Key to bypass limits'}
-                    >
-                        <Key className="w-3.5 h-3.5 text-primary" />
-                        <span>{hasApiKey ? 'Custom Key Active' : 'Use Own API Key'}</span>
-                        {hasApiKey && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />}
-                    </button>
+                    <div className="flex items-center gap-4">
+                        {messages.length > 0 && !isLoading && (
+                            <button
+                                type="button"
+                                onClick={handleClearChat}
+                                className="inline-flex items-center gap-1 hover:text-destructive transition-colors cursor-pointer font-medium"
+                                title="Clear saved chat history for this repository"
+                            >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                <span>Clear Chat</span>
+                            </button>
+                        )}
+                        <button
+                            type="button"
+                            onClick={() => setApiKeyModalOpen(true)}
+                            className="hidden md:inline-flex items-center gap-1.5 hover:text-foreground transition-colors cursor-pointer font-medium"
+                            title={hasApiKey ? 'Custom Gemini API Key Active (Rate limits bypassed)' : 'Use your own Gemini API Key to bypass limits'}
+                        >
+                            <Key className="w-3.5 h-3.5 text-primary" />
+                            <span>{hasApiKey ? 'Custom Key Active' : 'Use Own API Key'}</span>
+                            {hasApiKey && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />}
+                        </button>
+                    </div>
                 </div>
 
             </div>

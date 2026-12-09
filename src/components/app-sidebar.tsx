@@ -1,4 +1,7 @@
-import { BookUser, FolderTree, MessagesSquare, Workflow, GitBranch } from "lucide-react";
+"use client";
+
+import { useEffect, useState } from "react";
+import { BookUser, FolderTree, MessagesSquare, Workflow, GitBranch, Bookmark, History } from "lucide-react";
 import {
     Sidebar,
     SidebarContent,
@@ -12,6 +15,14 @@ import {
     useSidebar,
 } from "@/components/ui/sidebar";
 import Link from "next/link";
+import { toast } from "sonner";
+import {
+    getSavedRepos,
+    isRepoBookmarked,
+    toggleRepoBookmark,
+    REPO_STORAGE_EVENT,
+    SavedRepo,
+} from "@/lib/repoStorage";
 
 // Menu items with unique keys to map to state
 const items = [
@@ -29,6 +40,28 @@ export function AppSidebar({ setActiveView, activeView, username, repo }: {
     repo: string;
 }) {
     const { toggleSidebar } = useSidebar();
+    const [bookmarked, setBookmarked] = useState(false);
+    const [savedRepos, setSavedRepos] = useState<SavedRepo[]>([]);
+
+    useEffect(() => {
+        const sync = () => {
+            setBookmarked(isRepoBookmarked(username, repo));
+            setSavedRepos(
+                getSavedRepos().filter(
+                    (r) => !(r.username.toLowerCase() === username.toLowerCase() && r.repo.toLowerCase() === repo.toLowerCase())
+                )
+            );
+        };
+        sync();
+        window.addEventListener(REPO_STORAGE_EVENT, sync);
+        return () => window.removeEventListener(REPO_STORAGE_EVENT, sync);
+    }, [username, repo]);
+
+    const handleToggleBookmark = () => {
+        const next = toggleRepoBookmark(username, repo);
+        setBookmarked(next);
+        toast.success(next ? `Bookmarked ${username}/${repo}` : `Removed bookmark for ${username}/${repo}`);
+    };
 
     const closeSideBar = () => {
         if (window.innerWidth < 768) {
@@ -40,7 +73,19 @@ export function AppSidebar({ setActiveView, activeView, username, repo }: {
         <Sidebar>
             <SidebarContent >
                 <SidebarGroup>
-                    <SidebarGroupLabel className="my-1"><a href={`https://github.com/` + username + "/" + repo} target="_blank" className="hover:underline line-clamp-1">{username + "/" + repo}</a></SidebarGroupLabel>
+                    <SidebarGroupLabel className="my-1 flex items-center justify-between gap-2 pr-1">
+                        <a href={`https://github.com/` + username + "/" + repo} target="_blank" rel="noopener noreferrer" className="hover:underline line-clamp-1">
+                            {username + "/" + repo}
+                        </a>
+                        <button
+                            type="button"
+                            onClick={handleToggleBookmark}
+                            title={bookmarked ? "Remove bookmark" : "Bookmark repository"}
+                            className="p-1 rounded-md hover:bg-accent text-muted-foreground hover:text-foreground transition-colors cursor-pointer shrink-0"
+                        >
+                            <Bookmark className={`w-4 h-4 ${bookmarked ? "fill-primary text-primary" : ""}`} />
+                        </button>
+                    </SidebarGroupLabel>
                     <SidebarGroupContent>
                         <SidebarMenu>
                             {items.map((item) => (
@@ -59,6 +104,32 @@ export function AppSidebar({ setActiveView, activeView, username, repo }: {
                         </SidebarMenu>
                     </SidebarGroupContent>
                 </SidebarGroup>
+
+                {savedRepos.length > 0 && (
+                    <SidebarGroup>
+                        <SidebarGroupLabel className="text-xs text-muted-foreground">
+                            Saved &amp; Recent
+                        </SidebarGroupLabel>
+                        <SidebarGroupContent>
+                            <SidebarMenu>
+                                {savedRepos.slice(0, 6).map((item) => (
+                                    <SidebarMenuItem key={`${item.username}/${item.repo}`} onClick={closeSideBar}>
+                                        <SidebarMenuButton asChild className="cursor-pointer hover:bg-border/40 rounded-lg">
+                                            <Link href={`/${item.username}/${item.repo}`} className="flex items-center gap-2">
+                                                {item.bookmarked ? (
+                                                    <Bookmark className="w-3.5 h-3.5 fill-primary text-primary shrink-0" />
+                                                ) : (
+                                                    <History className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                                                )}
+                                                <span className="truncate text-xs">{item.username}/{item.repo}</span>
+                                            </Link>
+                                        </SidebarMenuButton>
+                                    </SidebarMenuItem>
+                                ))}
+                            </SidebarMenu>
+                        </SidebarGroupContent>
+                    </SidebarGroup>
+                )}
             </SidebarContent>
             <SidebarFooter>
                 <div className="p-2 flex gap-5 text-xs text-muted-foreground">
