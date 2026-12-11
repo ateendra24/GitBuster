@@ -1,6 +1,24 @@
 export const SAVED_REPOS_STORAGE_KEY = 'gitbuster_saved_repos';
 export const CHAT_STORAGE_PREFIX = 'gitbuster_chat_';
+export const ANON_USER_ID_KEY = 'gitbuster_anon_user_id';
 export const REPO_STORAGE_EVENT = 'gitbuster-repo-storage-changed';
+
+export function getOrCreateAnonymousUserId(): string {
+    if (typeof window === 'undefined') return '';
+    try {
+        let userId = localStorage.getItem(ANON_USER_ID_KEY);
+        if (!userId) {
+            userId =
+                typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+                    ? `anon-${crypto.randomUUID()}`
+                    : `anon-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+            localStorage.setItem(ANON_USER_ID_KEY, userId);
+        }
+        return userId;
+    } catch {
+        return '';
+    }
+}
 
 const MAX_RECENT_UNBOOKMARKED = 10;
 const MAX_STORED_MESSAGES = 50;

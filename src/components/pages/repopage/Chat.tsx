@@ -17,7 +17,7 @@ import Warning from './Warning';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import ApiKeyModal from '@/components/common/ApiKeyModal';
 import { getStoredApiKey, API_KEY_EVENT } from '@/lib/apiKey';
-import { getStoredChat, saveStoredChat, clearStoredChat } from '@/lib/repoStorage';
+import { getStoredChat, saveStoredChat, clearStoredChat, getOrCreateAnonymousUserId } from '@/lib/repoStorage';
 import { ThinkingOrb } from 'thinking-orbs';
 import { VoiceBeam } from 'voice-glow';
 
@@ -231,7 +231,10 @@ const Chat: React.FC<ChatInterfaceProps> = ({ url, sessionId: initialSessionId }
     }, [messages]);
 
 
-    const sendMessage = async (messageText: string) => {
+    const sendMessage = async (
+        messageText: string,
+        queryType: 'custom_query' | 'quick_action' | 'followup' = 'custom_query'
+    ) => {
         if (!messageText.trim() || isLoading) return;
 
         const userMessage: Message = {
@@ -275,6 +278,8 @@ const Chat: React.FC<ChatInterfaceProps> = ({ url, sessionId: initialSessionId }
                     message: userMessage.text,
                     chat_history: chatHistory,
                     session_id: activeSessionId || initialSessionId || undefined,
+                    user_id: getOrCreateAnonymousUserId() || undefined,
+                    query_type: queryType,
                     custom_api_key: customApiKey || undefined,
                 }),
                 credentials: 'include',
@@ -640,7 +645,7 @@ const Chat: React.FC<ChatInterfaceProps> = ({ url, sessionId: initialSessionId }
                                                                         key={fIdx}
                                                                         type="button"
                                                                         disabled={isLoading}
-                                                                        onClick={() => sendMessage(followup)}
+                                                                        onClick={() => sendMessage(followup, 'followup')}
                                                                         className="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground hover:bg-accent hover:text-accent-foreground hover:border-border transition-colors cursor-pointer disabled:opacity-50 disabled:pointer-events-none text-left"
                                                                     >
                                                                         <CornerDownRight className="w-3 h-3 shrink-0 opacity-70" />
