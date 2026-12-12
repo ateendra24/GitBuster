@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BookUser, FolderTree, MessagesSquare, Workflow, GitBranch, Bookmark, History } from "lucide-react";
+import { BookUser, MessagesSquare, Network, Workflow, GitBranch, Bookmark, History } from "lucide-react";
 import {
     Sidebar,
     SidebarContent,
@@ -27,7 +27,7 @@ import {
 // Menu items with unique keys to map to state
 const items = [
     { title: "Chat", key: "Chat", icon: MessagesSquare },
-    { title: "FolderStructure", key: "FolderStructure", icon: FolderTree },
+    { title: "Diagram", key: "FolderStructure", icon: Network },
     { title: "Details", key: "Details", icon: BookUser },
     { title: "Repo Visualizer", key: "RepoVisualizer", icon: Workflow },
     { title: "Dependencies", key: "DependencyGraph", icon: GitBranch }

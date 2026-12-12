@@ -224,8 +224,8 @@ function Index({ username, repo }: { username: string, repo: string }) {
                         <section id='Chat' className={`h-full w-full ${activeView === 'Chat' ? 'block' : 'hidden'}`}>
                             <Chat url={url} sessionId={repoData?.session_id} />
                         </section>
-                        <section id='FolderStructure' className={`h-full w-full max-w-7xl ${activeView === 'FolderStructure' ? 'block' : 'hidden'} `}>
-                            <FolderStructure URL={url} />
+                        <section id='FolderStructure' className={`h-full w-full ${activeView === 'FolderStructure' ? 'block' : 'hidden'} `}>
+                            <FolderStructure URL={url} isActive={activeView === 'FolderStructure'} />
                         </section>
                         <section id='Details' className={`h-full w-full max-w-7xl ${activeView === 'Details' ? 'block' : 'hidden'} `}>
                             <Details URL={url} />
