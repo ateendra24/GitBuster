@@ -427,10 +427,9 @@ const RepoVisualizer: React.FC<RepoVisualizerProps> = ({ repoUrl }) => {
             .on("mouseenter", function (event, d) {
                 const node = d3.select(this);
 
-                // Highlight circle
+                // Highlight circle (CSS transition avoids D3 transition prototype issues across bundlers)
                 node.select("circle")
-                    .transition()
-                    .duration(200)
+                    .style("transition", "stroke 200ms ease, stroke-width 200ms ease, stroke-opacity 200ms ease")
                     .attr("stroke", "var(--foreground)")
                     .attr("stroke-width", 2)
                     .attr("stroke-opacity", 0.8);
@@ -471,8 +470,7 @@ const RepoVisualizer: React.FC<RepoVisualizerProps> = ({ repoUrl }) => {
 
                 // Reset circle
                 node.select("circle")
-                    .transition()
-                    .duration(200)
+                    .style("transition", "stroke 200ms ease, stroke-width 200ms ease, stroke-opacity 200ms ease")
                     .attr("stroke", "none")
                     .attr("stroke-width", 0);
 
