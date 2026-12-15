@@ -37,27 +37,34 @@ Perfect for:
 
 ### Core Features
 
-- **AI Chat Assistant**: Ask questions about any part of the codebase and get intelligent responses
-- **Repository Visualization**: Interactive 3D visualization of repository structure using D3.js
+- **AI Chat Assistant**: Streaming Q&A about any codebase powered by Gemini, with syntax-highlighted code blocks and LaTeX math rendering
+- **Contextual Follow-Up Chips**: 2–3 clickable, repo-specific follow-up questions generated after each AI answer with zero extra API calls
+- **Clickable File References**: Inline file paths (including line numbers like `src/app/main.py:42`) link directly to GitHub in a new tab
+- **Interactive Architecture Diagram**: GitDiagram-style **Diagram** tab (`New`) mapping real components, API flows, and persistence layers using AI (cached in Redis for 7 days, with a multi-column auto-layout fallback). Features:
+  - Pure-SVG monochrome layout matched to the site theme in dark & light mode
+  - Full-height scrollable canvas starting at `100%` zoom, plus slow cursor-centered `Ctrl/⌘ + Scroll` zoom and zoom-out floor
+  - Hover highlighting for cards and connected arrows/labels without dimming unrelated elements
+  - Clickable cards opening exact files/folders on GitHub, search highlighting, and **SVG / 2× PNG** export
+- **Repository Visualization**: Interactive circle-packing visualization of repository structure using D3.js
 - **Dependency Graph**: Visualize project dependencies and their relationships
-- **Folder Structure Explorer**: Browse files and folders with search functionality
-- **Code Highlighting**: Syntax-highlighted code blocks with copy-to-clipboard
 - **Quick Actions**: Pre-built prompts for common analysis tasks
+- **Persistent Chat History & Bookmarks**: Saves per-repo chat threads, recently visited repos, and bookmarks in `localStorage` (accessible from the sidebar and homepage)
+- **Bring Your Own API Key (BYOK)**: Optional modal to add a custom Gemini API key and bypass daily rate limits
 
 ### 🎨 User Experience
 
 - **Dark/Light Mode**: Seamless theme switching with `next-themes`
 - **Responsive Design**: Optimized for desktop, tablet, and mobile devices
-- **Smooth Animations**: Framer Motion powered transitions
-- **Loading States**: Beautiful loading animations during analysis
-- **Error Handling**: Graceful error messages and fallbacks
+- **Smooth Animations**: Framer Motion powered transitions and themed multi-step loading screen
+- **Session-Aware Caching**: Refreshing or revisiting a repo within an active session skips re-cloning and does not increment the daily process limit
+- **Clean Error Handling**: Surfaces readable error messages instead of raw API payloads
 
-### 🔒 Additional Features
+### 🔒 Observability & Additional Features
 
-- **Privacy First**: Clear terms of service and privacy policy
+- **Feedback & Telemetry**: Like/dislike feedback, anonymous returning-user IDs, query/repo/model trace tags, and Gemini token usage reported to Langfuse
+- **Privacy First**: Clear terms of service, privacy policy, and cookie policy
 - **Health Check**: Monitor backend service status
 - **FAQ Section**: Comprehensive answers to common questions
-- **Cookie Policy**: Transparent data usage information
 
 ## Getting Started
 
@@ -88,11 +95,16 @@ Perfect for:
 
 3. **Set up environment variables**
 
-   Create a `.env.local` file in the root directory:
+   Create a `.env` or `.env.local` file in `front/`:
 
    ```env
-   # Add your environment variables here
-   NEXT_PUBLIC_API_URL=your_backend_api_url
+   BACKEND_URL=http://127.0.0.1:8000
+   UPSTASH_REDIS_REST_URL=your_upstash_redis_url
+   UPSTASH_REDIS_REST_TOKEN=your_upstash_redis_token
+   REPOPROCESS_MAX_REQUESTS=30
+   REPO_MAX_MESSAGES_PER_DAY=50
+   # Optional: raises GitHub API rate limit for the Diagram & Visualizer tabs
+   NEXT_PUBLIC_GITHUB_TOKEN=your_github_token
    ```
 
 4. **Run the development server**
@@ -132,15 +144,23 @@ npm run start
 - **[Framer Motion](https://www.framer.com/motion/)** - Animation library
 - **[Lucide React](https://lucide.dev/)** - Icon library
 
-### Data Visualization
+### Data Visualization & Markdown
 
-- **[D3.js](https://d3js.org/)** - Data visualization
+- **Custom Pure-SVG Architecture Canvas** - GitDiagram-style interactive system diagram with SVG/PNG export
+- **[D3.js](https://d3js.org/)** - Repository & dependency visualizations
+- **[React Markdown](https://github.com/remarkjs/react-markdown)** with **KaTeX** (`remark-math` / `rehype-katex`) - Formatted answers and math rendering
 - **[React Syntax Highlighter](https://github.com/react-syntax-highlighter/react-syntax-highlighter)** - Code highlighting
 
-### State & Data Fetching
+### State, Persistence & Rate Limiting
 
+- **[Upstash Redis](https://upstash.com/)** - Serverless rate limiting and session/diagram caching
 - **[Axios](https://axios-http.com/)** - HTTP client
+- **[Sonner](https://sonner.emilkowal.ski/)** - Toast notifications
 - **[React Use](https://github.com/streamich/react-use)** - React hooks library
+
+### Analytics
+
+- **[Vercel Analytics](https://vercel.com/analytics)** & **[Microsoft Clarity](https://clarity.microsoft.com/)** - Usage analytics
 
 ### Development Tools
 
@@ -168,6 +188,9 @@ front/
 │   │   └── globals.css           # Global styles
 │   │
 │   ├── components/               # Reusable components
+│   │   ├── app-sidebar.tsx       # Repo sidebar with Diagram "New" badge, bookmarks & recents
+│   │   ├── common/
+│   │   │   └── ApiKeyModal.tsx   # Custom Gemini API key modal (BYOK)
 │   │   ├── ui/                   # shadcn/ui components
 │   │   ├── magicui/              # Custom UI components
 │   │   ├── layout/               # Layout components
@@ -176,12 +199,20 @@ front/
 │   │   │   ├── Navbar.tsx
 │   │   │   └── RepoPageNavbar.tsx
 │   │   ├── icons/                # Icon components
-│   │   ├── pages/                # Page-specific components
+│   │   ├── pages/
+│   │   │   └── repopage/
+│   │   │       ├── ArchitectureCanvas.tsx # Pure-SVG GitDiagram-style renderer
+│   │   │       ├── Chat.tsx               # Streaming chat, follow-ups, file links, persistence
+│   │   │       ├── DependencyGraph.tsx    # Dependency graph
+│   │   │       ├── Details.tsx            # Repository metadata & stats
+│   │   │       ├── FolderStructure.tsx    # Diagram tab workspace (zoom/scroll/export)
+│   │   │       ├── QuickActions.tsx       # Pre-built prompt chips
+│   │   │       └── RepoVisualizer.tsx     # D3 circle-packing visualization
 │   │   └── Wrappers/             # Layout wrappers
 │   │
 │   ├── containers/               # Page containers
 │   │   ├── aboutpage/            # About page sections
-│   │   ├── homepage/             # Home page sections
+│   │   ├── homepage/             # Home page sections (with saved/recent repo pills)
 │   │   ├── repopage/             # Repository page sections
 │   │   ├── faq-page/             # FAQ sections
 │   │   └── [policy-pages]/       # Policy page sections
@@ -190,6 +221,9 @@ front/
 │   │   └── siteConfig.js         # Site configuration
 │   │
 │   ├── lib/                      # Utility functions
+│   │   ├── apiKey.ts             # Custom Gemini API key storage
+│   │   ├── repoDiagram.ts        # Diagram graph types, fallback layout & Mermaid export
+│   │   ├── repoStorage.ts        # Chat history, bookmarks, recents & anon user ID
 │   │   └── utils.ts              # Helper utilities
 │   │
 │   ├── hooks/                    # Custom React hooks
@@ -199,11 +233,13 @@ front/
 │       └── repo.ts               # Repository types
 │
 ├── public/                       # Static assets
-├── pages/                        # API routes
+├── pages/                        # API proxy routes
 │   └── api/
-│       ├── chat.js               # Chat API endpoint
-│       ├── health.js             # Health check endpoint
-│       └── process-repo.js       # Repository processing endpoint
+│       ├── architecture-diagram.js # AI architecture diagram proxy
+│       ├── chat.js                 # Streaming chat API proxy (rate-limited)
+│       ├── feedback.js             # Langfuse feedback scoring proxy
+│       ├── health.js               # Health check endpoint
+│       └── process-repo.js         # Session-aware repo processing stream proxy
 │
 ├── components.json               # shadcn/ui configuration
 ├── next.config.ts                # Next.js configuration
@@ -238,20 +274,22 @@ The project follows a **feature-based architecture** where components are organi
 
 ### Repository Analysis
 
-- **`RepoVisualizer`**: 3D visualization of repository structure
+- **`ArchitectureCanvas`**: Pure-SVG GitDiagram-style renderer with monochrome zinc theming, hover connection highlighting, and obstacle-aware edge labels
+- **`FolderStructure` (Diagram tab)**: Scrollable full-height diagram workspace with `100%` default zoom, cursor-centered `Ctrl/⌘ + Scroll` zoom, search highlighting, and SVG/PNG export
+- **`RepoVisualizer`**: Interactive D3 circle-packing visualization of repository structure
 - **`DependencyGraph`**: Interactive dependency relationship graph
-- **`FolderStructure`**: File browser with search functionality
 - **`Details`**: Repository metadata and statistics
 
 ### Chat Interface
 
-- **`Chat`**: AI-powered chat interface
-- **`CodeBlock`**: Syntax-highlighted code display
-- **`QuickActions`**: Pre-built analysis prompts
-- **`SummaryInterface`**: Repository summary display
+- **`Chat`**: Streaming AI chat interface with contextual follow-up chips, clickable GitHub file links, feedback buttons, `localStorage` persistence, and Clear Chat
+- **`CodeBlock`**: Syntax-highlighted code display with copy-to-clipboard
+- **`QuickActions`**: Pre-built analysis prompts tagged for telemetry
+- **`ApiKeyModal`**: Optional custom Gemini API key dialog (BYOK)
 
-### Layout
+### Layout & Navigation
 
+- **`AppSidebar`**: Repository navigation (`Chat`, `Diagram` with `New` badge, `Details`, `Repo Visualizer`, `Dependencies`), bookmark toggle, and saved/recent repos list
 - **`BaseNavbar`**: Main navigation with theme toggle
 - **`RepoPageNavbar`**: Repository-specific navigation
 - **`Footer`**: Site footer with links
