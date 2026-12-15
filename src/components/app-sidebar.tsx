@@ -23,11 +23,13 @@ import {
     REPO_STORAGE_EVENT,
     SavedRepo,
 } from "@/lib/repoStorage";
+import { badgeVariants } from "./ui/badge";
+import { cn } from "@/lib/utils";
 
 // Menu items with unique keys to map to state
 const items = [
     { title: "Chat", key: "Chat", icon: MessagesSquare },
-    { title: "Diagram", key: "FolderStructure", icon: Network },
+    { title: "Diagram", key: "FolderStructure", icon: Network, tag: <span className={cn(badgeVariants(), "px-1.5 py-0.5 text-[10px] leading-none shrink-0")}>New</span> },
     { title: "Details", key: "Details", icon: BookUser },
     { title: "Repo Visualizer", key: "RepoVisualizer", icon: Workflow },
     { title: "Dependencies", key: "DependencyGraph", icon: GitBranch }
@@ -90,13 +92,14 @@ export function AppSidebar({ setActiveView, activeView, username, repo }: {
                         <SidebarMenu>
                             {items.map((item) => (
                                 <SidebarMenuItem onClick={closeSideBar} key={item.key} className={`${item.key === activeView ? "bg-border" : ""} rounded-lg`}>
-                                    <SidebarMenuButton asChild className="cursor-pointer hover:bg-border/40 py-5 rounded-lg">
+                                    <SidebarMenuButton asChild className="cursor-pointer hover:bg-border/40 h-10 rounded-lg">
                                         <button
                                             className="flex items-center gap-2"
                                             onClick={() => setActiveView(item.key as 'Chat' | 'FolderStructure' | 'Details' | 'RepoVisualizer' | 'DependencyGraph')}
                                         >
                                             <item.icon />
-                                            <span>{item.title}</span>
+                                            <span className="truncate">{item.title}</span>
+                                            {item.tag}
                                         </button>
                                     </SidebarMenuButton>
                                 </SidebarMenuItem>

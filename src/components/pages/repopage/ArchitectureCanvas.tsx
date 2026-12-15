@@ -297,12 +297,12 @@ function buildRoundedPath(points: Array<{ x: number; y: number }>, radius = 10):
 }
 
 function estimateLabelWidth(text: string): number {
-    return Math.max(40, text.length * 6.4 + 18);
+    return Math.max(46, text.length * 6.8 + 20);
 }
 
 type RectBox = { x: number; y: number; w: number; h: number };
 
-function rectsOverlap(a: RectBox, b: RectBox, pad = 5): boolean {
+function rectsOverlap(a: RectBox, b: RectBox, pad = 8): boolean {
     return (
         a.x < b.x + b.w + pad &&
         a.x + a.w + pad > b.x &&
@@ -317,15 +317,15 @@ function computeLayout(
     repo: string,
     defaultBranch: string
 ) {
-    const CARD_W = 156;
-    const CARD_GAP_X = 48;
-    const ROW_GAP_Y = 88;
-    const GROUP_PAD_X = 34;
-    const GROUP_PAD_TOP = 50;
-    const GROUP_PAD_BOTTOM = 28;
-    const ACTOR_R = 42;
-    const ACTOR_TO_GROUP_GAP = 76;
-    const OUTER_GUTTER_STEP = 44;
+    const CARD_W = 176;
+    const CARD_GAP_X = 64;
+    const ROW_GAP_Y = 108;
+    const GROUP_PAD_X = 44;
+    const GROUP_PAD_TOP = 56;
+    const GROUP_PAD_BOTTOM = 34;
+    const ACTOR_R = 44;
+    const ACTOR_TO_GROUP_GAP = 84;
+    const OUTER_GUTTER_STEP = 56;
 
     const nodesMap = new Map<string, PlacedNode>();
     const placedGroups: PlacedGroup[] = [];
@@ -337,15 +337,15 @@ function computeLayout(
         const rows = [row0, row1].filter((r) => r.length > 0);
 
         const rowHeights = rows.map((r) => {
-            const maxLines = Math.max(1, ...r.map((n) => wrapTitle(n.title, 16, 2).length));
-            return maxLines === 2 ? 84 : 68;
+            const maxLines = Math.max(1, ...r.map((n) => wrapTitle(n.title, 18, 2).length));
+            return maxLines === 2 ? 88 : 72;
         });
 
         const rowWidths = rows.map(
             (r) => r.length * CARD_W + Math.max(0, r.length - 1) * CARD_GAP_X
         );
-        const contentW = Math.max(280, ...rowWidths);
-        const titleMinW = g.title.length * 7.8 + 56;
+        const contentW = Math.max(320, ...rowWidths);
+        const titleMinW = g.title.length * 8.2 + 64;
         const w = Math.max(contentW + GROUP_PAD_X * 2, titleMinW);
         const h =
             GROUP_PAD_TOP +
@@ -356,7 +356,7 @@ function computeLayout(
         return { g, gIdx, rows, rowHeights, w, h };
     });
 
-    // Build quick lookup for group index and approximate X offset (to know left vs right bypass side)
+    // Build quick lookup for group index and approximate X offset (to pick left vs right bypass side)
     const nodeGroupIdx = new Map<string, number>();
     const nodeApproxOffsetX = new Map<string, number>();
     nodeGroupIdx.set(graph.actor.id, -1);
@@ -395,15 +395,14 @@ function computeLayout(
         }
     });
 
-    const maxGroupW = Math.max(420, ...groupLayouts.map((gl) => gl.w));
+    const maxGroupW = Math.max(460, ...groupLayouts.map((gl) => gl.w));
     const maxSideBypass = Math.max(leftBypassCount, rightBypassCount);
-    // Reserve plenty of side space for outer bypass paths + their labels
-    const sideMargin = maxSideBypass > 0 ? maxSideBypass * OUTER_GUTTER_STEP + 150 : 96;
+    const sideMargin = maxSideBypass > 0 ? maxSideBypass * OUTER_GUTTER_STEP + 170 : 110;
     const totalW = maxGroupW + sideMargin * 2;
     const centerX = totalW / 2;
 
     // Place actor circle
-    const actorY = 40 + ACTOR_R;
+    const actorY = 44 + ACTOR_R;
     nodesMap.set(graph.actor.id, {
         id: graph.actor.id,
         x: centerX - ACTOR_R,
@@ -416,7 +415,7 @@ function computeLayout(
         row: 0,
         tone: "blue",
         isActor: true,
-        titleLines: wrapTitle(graph.actor.label, 11, 2),
+        titleLines: wrapTitle(graph.actor.label, 12, 2),
         fileLabel: "",
     });
 
@@ -457,7 +456,7 @@ function computeLayout(
                     row: rIdx,
                     tone: gl.g.tone,
                     isActor: false,
-                    titleLines: wrapTitle(node.title, 16, 2),
+                    titleLines: wrapTitle(node.title, 18, 2),
                     fileLabel: node.fileLabel || node.path.split("/").pop() || "",
                     raw: node,
                     url,
@@ -471,8 +470,8 @@ function computeLayout(
         const groupBottom = curY + gl.h;
         if (idx < groupLayouts.length - 1) {
             const crossCount = adjGapCounts.get(idx) || 1;
-            // Dedicated 30px vertical lane per cross-group edge -> zero label overlap!
-            const gapH = Math.max(114, 52 + crossCount * 30);
+            // Dedicated 32px vertical lane per cross-group edge -> spacious lines & zero label overlap!
+            const gapH = Math.max(128, 64 + crossCount * 32);
             gapRanges.push({ top: groupBottom, bottom: groupBottom + gapH, idx });
             curY = groupBottom + gapH;
         } else {
@@ -480,7 +479,37 @@ function computeLayout(
         }
     });
 
-    const totalH = curY + 56;
+    const totalH = curY + 64;
+
+    // Helper: find all placed nodes belonging to a specific group & row
+    const nodesInGroupRow = (gIdx: number, row: number): PlacedNode[] =>
+        [...nodesMap.values()].filter((n) => !n.isActor && n.groupIdx === gIdx && n.row === row);
+
+    // Helper: pick an unobstructed X corridor through a blocking row (never slice through a card!)
+    const findClearCorridorX = (preferX: number, blockingRow: PlacedNode[], group: PlacedGroup): number => {
+        if (blockingRow.length === 0) return preferX;
+        const pad = 12;
+        const blocked = blockingRow.some((n) => preferX > n.x - pad && preferX < n.x + n.w + pad);
+        if (!blocked) return preferX;
+
+        const sorted = [...blockingRow].sort((a, b) => a.x - b.x);
+        const candidates: number[] = [];
+        // Left of first card
+        candidates.push(group.x + 18);
+        // Midpoints of gaps between adjacent cards
+        for (let i = 0; i < sorted.length - 1; i++) {
+            const gapLeft = sorted[i].x + sorted[i].w;
+            const gapRight = sorted[i + 1].x;
+            if (gapRight - gapLeft >= 18) {
+                candidates.push((gapLeft + gapRight) / 2);
+            }
+        }
+        // Right of last card
+        candidates.push(group.x + group.w - 18);
+
+        candidates.sort((a, b) => Math.abs(a - preferX) - Math.abs(b - preferX));
+        return candidates[0];
+    };
 
     // Distribute exit/entry ports evenly along card borders
     const outgoingByNode = new Map<string, number[]>();
@@ -511,14 +540,15 @@ function computeLayout(
     const portOffset = (node: PlacedNode, list: number[], edgeIdx: number): number => {
         if (node.isActor || list.length <= 1) return node.cx;
         const pos = list.indexOf(edgeIdx);
-        const usable = node.w * 0.72;
+        const usable = node.w * 0.68;
         const start = node.cx - usable / 2;
         return start + (usable * pos) / (list.length - 1);
     };
 
-    // Route every edge cleanly into non-overlapping lanes
+    // Route every edge cleanly into non-overlapping lanes (never slicing through ANY card!)
     const gapLaneTracker = new Map<number, number>();
     const intraLaneTracker = new Map<string, number>();
+    const sameRowLaneTracker = new Map<string, number>();
     const minGroupLeft = Math.min(...placedGroups.map((g) => g.x));
     const maxGroupRight = Math.max(...placedGroups.map((g) => g.x + g.w));
     let leftLaneUsed = 0;
@@ -577,10 +607,40 @@ function computeLayout(
             const intraPos = intraLaneTracker.get(intraKey) || 0;
             intraLaneTracker.set(intraKey, intraPos + 1);
 
-            if (src.row < dst.row) {
+            if (src.row === dst.row) {
+                // Same-row edge: direct horizontal arrow if adjacent, else clean detour BELOW the row
+                const goingRight = src.cx < dst.cx;
+                const distX = Math.abs(src.cx - dst.cx);
+                if (distX <= CARD_W + CARD_GAP_X + 8) {
+                    const edgeY = src.cy;
+                    const x1 = goingRight ? src.x + src.w : src.x;
+                    const x2 = goingRight ? dst.x : dst.x + dst.w;
+                    pts = [
+                        { x: x1, y: edgeY },
+                        { x: x2, y: edgeY },
+                    ];
+                    labelX = (x1 + x2) / 2;
+                    labelY = src.y - 16;
+                } else {
+                    const rowKey = `${src.groupIdx}:${src.row}`;
+                    const lane = sameRowLaneTracker.get(rowKey) || 0;
+                    sameRowLaneTracker.set(rowKey, lane + 1);
+                    const sy = src.y + src.h;
+                    const dy = dst.y + dst.h;
+                    const busY = Math.max(sy, dy) + 26 + lane * 26;
+                    pts = [
+                        { x: sx, y: sy },
+                        { x: sx, y: busY },
+                        { x: dx, y: busY },
+                        { x: dx, y: dy },
+                    ];
+                    labelX = (sx + dx) / 2;
+                    labelY = busY;
+                }
+            } else if (src.row < dst.row) {
                 const sy = src.y + src.h;
                 const dy = dst.y;
-                const busY = sy + 20;
+                const busY = sy + 18;
                 pts = [
                     { x: sx, y: sy },
                     { x: sx, y: busY },
@@ -588,14 +648,15 @@ function computeLayout(
                     { x: dx, y: dy },
                 ];
                 labelX = dx;
-                // Alternate between two clean vertical rows above the child cards so adjacent labels never touch
-                labelY = intraPos % 2 === 0 ? dy - 22 : dy - 44;
+                // Stagger across 3 vertical levels inside the 108px row gap
+                const offsets = [26, 52, 76];
+                labelY = dy - offsets[intraPos % offsets.length];
                 minY = busY + 12;
                 maxY = dy - 14;
             } else {
                 const sy = src.y;
                 const dy = dst.y + dst.h;
-                const busY = dy + 22;
+                const busY = dy + 20;
                 pts = [
                     { x: sx, y: sy },
                     { x: sx, y: busY },
@@ -603,7 +664,8 @@ function computeLayout(
                     { x: dx, y: dy },
                 ];
                 labelX = dx;
-                labelY = busY;
+                const offsets = [26, 52, 76];
+                labelY = dy + offsets[intraPos % offsets.length];
                 minY = dy + 14;
                 maxY = sy - 14;
             }
@@ -614,28 +676,54 @@ function computeLayout(
             const laneIdx = side === "left" ? leftLaneUsed++ : rightLaneUsed++;
             const laneX =
                 side === "left"
-                    ? minGroupLeft - 42 - laneIdx * OUTER_GUTTER_STEP
-                    : maxGroupRight + 42 + laneIdx * OUTER_GUTTER_STEP;
+                    ? minGroupLeft - 48 - laneIdx * OUTER_GUTTER_STEP
+                    : maxGroupRight + 48 + laneIdx * OUTER_GUTTER_STEP;
 
-            const sy = goingDown ? src.y + src.h : src.y;
-            const exitY = goingDown ? sy + 22 : sy - 22;
-            const dy = goingDown ? dst.y : dst.y + dst.h;
-            const enterY = goingDown ? dy - 26 : dy + 26;
+            const srcGroup = placedGroups[src.groupIdx];
+            const dstGroup = placedGroups[dst.groupIdx];
+            const srcLowerRow = nodesInGroupRow(src.groupIdx, 1);
+            const dstUpperRow = nodesInGroupRow(dst.groupIdx, 0);
 
-            pts = [
-                { x: sx, y: sy },
-                { x: sx, y: exitY },
-                { x: laneX, y: exitY },
-                { x: laneX, y: enterY },
-                { x: dx, y: enterY },
-                { x: dx, y: dy },
-            ];
+            // Exit cleanly into outer space (detour via inter-row gap if a lower/upper row sits in the way!)
+            const exitPts: Array<{ x: number; y: number }> = [];
+            let exitY = goingDown
+                ? srcGroup.y + srcGroup.h + 22 + laneIdx * 12
+                : srcGroup.y - 22 - laneIdx * 12;
+
+            if (goingDown && src.row === 0 && srcLowerRow.length > 0) {
+                const midY = src.y + src.h + 20;
+                exitPts.push({ x: sx, y: src.y + src.h }, { x: sx, y: midY });
+                exitY = midY;
+            } else if (!goingDown && src.row > 0) {
+                const midY = src.y - 20;
+                exitPts.push({ x: sx, y: src.y }, { x: sx, y: midY });
+                exitY = midY;
+            } else {
+                const sy = goingDown ? src.y + src.h : src.y;
+                exitPts.push({ x: sx, y: sy }, { x: sx, y: exitY });
+            }
+
+            const enterPts: Array<{ x: number; y: number }> = [];
+            let enterY = goingDown
+                ? dstGroup.y - 24 - laneIdx * 12
+                : dstGroup.y + dstGroup.h + 24 + laneIdx * 12;
+
+            if (goingDown && dst.row > 0 && dstUpperRow.length > 0) {
+                const midY = dst.y - 20;
+                enterY = midY;
+                enterPts.push({ x: dx, y: midY }, { x: dx, y: dst.y });
+            } else {
+                const dy = goingDown ? dst.y : dst.y + dst.h;
+                enterPts.push({ x: dx, y: enterY }, { x: dx, y: dy });
+            }
+
+            pts = [...exitPts, { x: laneX, y: exitY }, { x: laneX, y: enterY }, ...enterPts];
             labelX = laneX;
             const totalSpan = enterY - exitY;
-            const frac = 0.25 + ((laneIdx % 3) * 0.25);
+            const frac = 0.22 + (laneIdx % 3) * 0.28;
             labelY = exitY + totalSpan * frac;
-            minY = Math.min(exitY, enterY) + 18;
-            maxY = Math.max(exitY, enterY) - 18;
+            minY = Math.min(exitY, enterY) + 20;
+            maxY = Math.max(exitY, enterY) - 20;
         } else {
             segmentKind = "adjacent";
             const goingDown = src.groupIdx < dst.groupIdx;
@@ -646,36 +734,55 @@ function computeLayout(
             const totalLanes = Math.max(1, adjGapCounts.get(gapIdx) || 1);
 
             const busY = gap
-                ? gap.top + 26 + ((gap.bottom - gap.top - 52) * (laneNum + 0.5)) / totalLanes
+                ? gap.top + 28 + ((gap.bottom - gap.top - 56) * (laneNum + 0.5)) / totalLanes
                 : (src.cy + dst.cy) / 2;
 
             const sy = goingDown ? src.y + src.h : src.y;
             const dy = goingDown ? dst.y : dst.y + dst.h;
 
-            if (Math.abs(sx - dx) < 4) {
-                pts = [
-                    { x: sx, y: sy },
-                    { x: dx, y: dy },
-                ];
-                labelX = sx;
+            // If a sibling row sits between `src` and the group border, route around it through a clear corridor!
+            const srcGroup = placedGroups[src.groupIdx];
+            const dstGroup = placedGroups[dst.groupIdx];
+            const srcBlockingRow = goingDown
+                ? nodesInGroupRow(src.groupIdx, src.row + 1)
+                : nodesInGroupRow(src.groupIdx, src.row - 1);
+            const dstBlockingRow = goingDown
+                ? nodesInGroupRow(dst.groupIdx, dst.row - 1)
+                : nodesInGroupRow(dst.groupIdx, dst.row + 1);
+
+            const startChain: Array<{ x: number; y: number }> = [{ x: sx, y: sy }];
+            let exitX = sx;
+            if (srcBlockingRow.length > 0) {
+                const detourY = goingDown ? sy + 20 : sy - 20;
+                exitX = findClearCorridorX(sx, srcBlockingRow, srcGroup);
+                startChain.push({ x: sx, y: detourY }, { x: exitX, y: detourY });
+            }
+
+            const endChain: Array<{ x: number; y: number }> = [];
+            let enterX = dx;
+            if (dstBlockingRow.length > 0) {
+                const detourY = goingDown ? dy - 20 : dy + 20;
+                enterX = findClearCorridorX(dx, dstBlockingRow, dstGroup);
+                endChain.push({ x: enterX, y: detourY }, { x: dx, y: detourY });
+            }
+            endChain.push({ x: dx, y: dy });
+
+            if (Math.abs(exitX - enterX) < 4) {
+                pts = [...startChain, ...endChain];
+                labelX = exitX;
                 labelY = busY;
             } else {
-                pts = [
-                    { x: sx, y: sy },
-                    { x: sx, y: busY },
-                    { x: dx, y: busY },
-                    { x: dx, y: dy },
-                ];
-                const leftSeg = Math.min(sx, dx);
-                const rightSeg = Math.max(sx, dx);
+                pts = [...startChain, { x: exitX, y: busY }, { x: enterX, y: busY }, ...endChain];
+                const leftSeg = Math.min(exitX, enterX);
+                const rightSeg = Math.max(exitX, enterX);
                 labelX = (leftSeg + rightSeg) / 2;
                 minX = leftSeg;
                 maxX = rightSeg;
                 labelY = busY;
             }
             if (gap) {
-                minY = gap.top + 14;
-                maxY = gap.bottom - 14;
+                minY = gap.top + 16;
+                maxY = gap.bottom - 16;
             }
         }
 
@@ -699,8 +806,7 @@ function computeLayout(
         obstacles.push({ x: n.x, y: n.y, w: n.w, h: n.h });
     });
     placedGroups.forEach((g) => {
-        // Protect the uppercase layer header strip
-        obstacles.push({ x: g.x, y: g.y, w: g.w, h: 36 });
+        obstacles.push({ x: g.x, y: g.y, w: g.w, h: 40 });
     });
 
     const placedLabels: RectBox[] = [];
@@ -711,15 +817,14 @@ function computeLayout(
         h: lh,
     });
     const isFree = (box: RectBox): boolean => {
-        if (box.x < 8 || box.x + box.w > totalW - 8 || box.y < 8 || box.y + box.h > totalH - 8) {
+        if (box.x < 10 || box.x + box.w > totalW - 10 || box.y < 10 || box.y + box.h > totalH - 10) {
             return false;
         }
-        if (obstacles.some((ob) => rectsOverlap(box, ob, 5))) return false;
-        if (placedLabels.some((pl) => rectsOverlap(box, pl, 6))) return false;
+        if (obstacles.some((ob) => rectsOverlap(box, ob, 8))) return false;
+        if (placedLabels.some((pl) => rectsOverlap(box, pl, 8))) return false;
         return true;
     };
 
-    // Place constrained labels first (intra & actor), then adjacent, then bypass
     const orderRank: Record<CandidateEdge["segmentKind"], number> = {
         actor: 0,
         intra: 1,
@@ -733,7 +838,7 @@ function computeLayout(
     for (const re of sortedForLabels) {
         if (!re.edge.label) continue;
         const lw = estimateLabelWidth(re.edge.label);
-        const lh = 20;
+        const lh = 22;
 
         let chosenX = re.labelX;
         let chosenY = re.labelY;
@@ -741,13 +846,12 @@ function computeLayout(
         if (!isFree(labelRect(chosenX, chosenY, lw, lh))) {
             let found = false;
 
-            // 1) Try sliding along the edge's own horizontal bus first (keeps label on its arrow!)
             if (re.segmentKind === "adjacent" && re.minX !== undefined && re.maxX !== undefined) {
                 const span = re.maxX - re.minX;
-                const steps = Math.max(4, Math.floor(span / 24));
+                const steps = Math.max(6, Math.floor(span / 20));
                 for (let s = 1; s <= steps && !found; s++) {
                     for (const dir of [1, -1]) {
-                        const candX = re.labelX + dir * s * 22;
+                        const candX = re.labelX + dir * s * 20;
                         if (candX < re.minX + lw / 3 || candX > re.maxX - lw / 3) continue;
                         if (isFree(labelRect(candX, re.labelY, lw, lh))) {
                             chosenX = candX;
@@ -759,9 +863,8 @@ function computeLayout(
                 }
             }
 
-            // 2) Try sliding vertically along a bypass lane
             if (!found && re.segmentKind === "bypass" && re.minY !== undefined && re.maxY !== undefined) {
-                for (let dy = 26; dy <= 280 && !found; dy += 24) {
+                for (let dy = 26; dy <= 340 && !found; dy += 24) {
                     for (const dir of [1, -1]) {
                         const candY = re.labelY + dir * dy;
                         if (candY < re.minY || candY > re.maxY) continue;
@@ -775,10 +878,9 @@ function computeLayout(
                 }
             }
 
-            // 3) General bounded radial search around anchor
             if (!found) {
-                const yOffsets = [0, -24, 24, -48, 48, -72, 72];
-                const xOffsets = [0, 32, -32, 64, -64, 96, -96, 130, -130];
+                const yOffsets = [0, -26, 26, -52, 52, -78, 78, -104, 104];
+                const xOffsets = [0, 32, -32, 64, -64, 96, -96, 130, -130, 165, -165];
                 for (const dy of yOffsets) {
                     if (found) break;
                     const cy = re.labelY + dy;
@@ -1126,10 +1228,10 @@ export default function ArchitectureCanvas({
                         {node.titleLines.map((line, i) => (
                             <text
                                 key={i}
-                                x={node.x + 12}
-                                y={node.y + 22 + i * 16}
+                                x={node.x + 14}
+                                y={node.y + 23 + i * 17}
                                 fill={pal.cardTitle}
-                                fontSize={12.5}
+                                fontSize={12}
                                 fontWeight={650}
                             >
                                 {line}
@@ -1151,7 +1253,7 @@ export default function ArchitectureCanvas({
                                     x={chipX + 8}
                                     y={chipY + 13.5}
                                     fill={pal.chipText}
-                                    fontSize={10.2}
+                                    fontSize={10}
                                     fontFamily="var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace"
                                 >
                                     {node.fileLabel}
@@ -1180,10 +1282,10 @@ export default function ArchitectureCanvas({
                     >
                         <rect
                             x={re.labelX - lw / 2}
-                            y={re.labelY - 10}
+                            y={re.labelY - 11}
                             width={lw}
-                            height={20}
-                            rx={5}
+                            height={22}
+                            rx={6}
                             fill={labelBg}
                             stroke={isFocused ? edgeHighlight : isDark ? "rgba(113,113,122,0.35)" : "rgba(148,163,184,0.4)"}
                             strokeWidth={isFocused ? 1.25 : 0.75}
@@ -1193,7 +1295,7 @@ export default function ArchitectureCanvas({
                             y={re.labelY + 3.5}
                             textAnchor="middle"
                             fill={isFocused ? edgeHighlight : labelText}
-                            fontSize={10.2}
+                            fontSize={10.5}
                             fontWeight={isFocused ? 600 : 500}
                         >
                             {re.edge.label}
