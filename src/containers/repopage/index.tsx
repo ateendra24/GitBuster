@@ -51,8 +51,6 @@ function Index({ username, repo }: { username: string, repo: string }) {
         isRateLimitedRef.current = isRateLimited;
     }, [isRateLimited]);
 
-    console.log("repoData: ", repoData);
-
     const fetchData = useCallback(async () => {
         setLoading(true);
         setError('');

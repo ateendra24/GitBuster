@@ -77,11 +77,11 @@ export default function RootLayout({
           {children}
           <Toaster />
           <Analytics />
+          {process.env.NEXT_PUBLIC_CLARITY_PROJECT_ID && (
+            <ClarityAnalytics projectId={process.env.NEXT_PUBLIC_CLARITY_PROJECT_ID} />
+          )}
         </ThemeProvider>
       </body>
-      {process.env.NEXT_PUBLIC_CLARITY_PROJECT_ID && (
-        <ClarityAnalytics projectId={process.env.NEXT_PUBLIC_CLARITY_PROJECT_ID} />
-      )}
     </html>
   );
 }

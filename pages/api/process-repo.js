@@ -10,11 +10,6 @@ const redis = new Redis({
 const MAX_REQUESTS = process.env.REPOPROCESS_MAX_REQUESTS // Max allowed per IP per day
 const WINDOW_SECONDS = 60 * 60 * 24 // 24 hours
 
-function normalizeRepoUrl(url) {
-    if (!url || typeof url !== 'string') return ''
-    return url.trim().replace(/\/+$/, '').replace(/\.git$/i, '').toLowerCase()
-}
-
 function getCookieValue(cookieHeader, name) {
     if (!cookieHeader || typeof cookieHeader !== 'string') return null
     const match = cookieHeader.match(new RegExp(`(?:^|;\\s*)${name}=([^;]+)`))
